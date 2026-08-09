@@ -1,0 +1,19 @@
+README.md
+  s_e050e2bde8a246::t_05bac8f86ef24b 1,3,5,14,29-30,32,110,114,116,122,129,139,145-146,183,209,213,217,219,224,231,251,259,269,320
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.10",
+  "base_commit_sha": "081e73d55d71bc9b601fd962e0b2984992de4631",
+  "prompts": {},
+  "sessions": {
+    "s_e050e2bde8a246": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "019e9296-4ed4-786c-96d1-b8237d516f79",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "acoyfellow <coeyman@gmail.com>"
+    }
+  }
+}
