@@ -47,7 +47,7 @@ let timestamp = SystemTime::now()
     .as_nanos();
 let sequence = RUN_DIRECTORY_SEQUENCE.fetch_add(1, AtomicOrdering::Relaxed);
 let directory_name = format!("{}-{timestamp}-{sequence}", std::process::id());
-create_run_directory_with_name(&bughunter_work_root(), &directory_name)
+create_run_directory_with_name(&mutant_work_root(), &directory_name)
 ```
 
 ```rust
@@ -62,7 +62,7 @@ directory_builder
 The work root and recursive copy exclusion are:
 
 ```rust
-fn bughunter_work_root_from(temporary_directory: &Path) -> PathBuf {
+fn mutant_work_root_from(temporary_directory: &Path) -> PathBuf {
     temporary_directory.join("bh-work")
 }
 ```
@@ -150,7 +150,7 @@ fn symlink_original(source: &Path, destination: &Path) -> io::Result<()> {
 
 ## Documentation result
 
-The README now states that `--test` is trusted input, bughunter is not a security sandbox, baseline execution can write directly to the real repository, dependency symlinks can write to real dependencies, absolute paths remain unrestricted, and process groups only limit timeout orphans.
+The README now states that `--test` is trusted input, mutant is not a security sandbox, baseline execution can write directly to the real repository, dependency symlinks can write to real dependencies, absolute paths remain unrestricted, and process groups only limit timeout orphans.
 
 ## Verification
 
@@ -161,7 +161,7 @@ Each command was launched without a pipeline through `perl -e 'alarm 900; exec @
 ```text
 COMMAND: cargo test --workspace
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.19s
-     Running unittests src/main.rs (target/debug/deps/bughunter-13ba45d21032e74d)
+     Running unittests src/main.rs (target/debug/deps/mutant-13ba45d21032e74d)
 
 running 37 tests
 test tests::all_errors_without_the_flag_exit_zero ... ok
@@ -204,7 +204,7 @@ test tests::hanging_baseline_times_out_and_kills_its_process_group ... ok
 
 test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.51s
 
-     Running unittests src/lib.rs (target/debug/deps/bughunter_engine-57a199b8f984835d)
+     Running unittests src/lib.rs (target/debug/deps/mutant_engine-57a199b8f984835d)
 
 running 15 tests
 test tests::does_not_mutate_inclusive_comparisons ... ok
@@ -225,10 +225,10 @@ test tests::results_are_stably_sorted_by_span ... ok
 
 test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (target/debug/deps/bughunter_runner-2a22d67c5e560972)
+     Running unittests src/lib.rs (target/debug/deps/mutant_runner-2a22d67c5e560972)
 
 running 10 tests
-test tests::bughunter_work_root_uses_configured_tmpdir ... ok
+test tests::mutant_work_root_uses_configured_tmpdir ... ok
 test tests::run_directory_and_work_roots_are_owner_only ... ok
 test tests::preexisting_run_directory_is_not_reused ... ok
 test tests::materialize_remaps_workspace_package_links_and_keeps_external_links ... ok
@@ -242,13 +242,13 @@ test tests::timeout_kills_background_processes_in_the_process_group ... ok
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.04s
 
-   Doc-tests bughunter_engine
+   Doc-tests mutant_engine
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-   Doc-tests bughunter_runner
+   Doc-tests mutant_runner
 
 running 0 tests
 

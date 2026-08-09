@@ -1,10 +1,10 @@
 [package]
-name = "bughunter-engine"
-version = "0.1.0"
+name = "mutant-engine"
+version = "0.0.1"
 edition = "2021"
 license = "MIT"
-description = "AST-based TypeScript mutation operators for bughunter, built on oxc"
-repository = "https://github.com/acoyfellow/bughunter"
+description = "AST-based TypeScript mutation operators for mutant, built on oxc"
+repository = "https://github.com/acoyfellow/mutant"
 keywords = ["mutation-testing", "testing", "typescript", "oxc"]
 categories = ["development-tools::testing"]
 

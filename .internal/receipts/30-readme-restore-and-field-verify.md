@@ -72,14 +72,14 @@ The README now has one `## Trust boundary` section. It retains the baseline/mate
 
 ## Field verification on the read-only real repository
 
-The real source under test was `src/gitlab-egress.ts`; `tests/gitlab-egress.test.ts` is its associated test file. The manual source copies and the one insertion were made only under `/tmp/bughunter-field.TywH0Y`. The target was never edited, staged, or committed.
+The real source under test was `src/gitlab-egress.ts`; `tests/gitlab-egress.test.ts` is its associated test file. The manual source copies and the one insertion were made only under `/tmp/mutant-field.TywH0Y`. The target was never edited, staged, or committed.
 
 ### Real-source run
 
 Command:
 
 ```sh
-perl -e 'alarm 900; exec @ARGV' -- ./target/debug/bughunter run --repo /Users/jcoeyman/cloudflare/cloudbox --file src/gitlab-egress.ts --operators cond-boundary-gt,cond-boundary-lt,logical-and-to-or,logical-or-to-and,equality-strict-to-loose-neg,inequality-to-equality,return-true-to-false,return-false-to-true --test true --skip-baseline --json
+perl -e 'alarm 900; exec @ARGV' -- ./target/debug/mutant run --repo /Users/jcoeyman/cloudflare/cloudbox --file src/gitlab-egress.ts --operators cond-boundary-gt,cond-boundary-lt,logical-and-to-or,logical-or-to-and,equality-strict-to-loose-neg,inequality-to-equality,return-true-to-false,return-false-to-true --test true --skip-baseline --json
 ```
 
 Raw output:
@@ -109,7 +109,7 @@ Only the modified temporary copy received this insertion, immediately after `GIT
  function unsafeRepo(repo: string): boolean {
 ```
 
-Both temporary runs used the same command shape as the real-source run, with `--repo` set respectively to `/tmp/bughunter-field.TywH0Y/real-unmodified` and `/tmp/bughunter-field.TywH0Y/real-modified`.
+Both temporary runs used the same command shape as the real-source run, with `--repo` set respectively to `/tmp/mutant-field.TywH0Y/real-unmodified` and `/tmp/mutant-field.TywH0Y/real-modified`.
 
 Raw unmodified JSON:
 
@@ -174,7 +174,7 @@ Raw output:
 
 ```text
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.21s
-     Running unittests src/main.rs (target/debug/deps/bughunter-13ba45d21032e74d)
+     Running unittests src/main.rs (target/debug/deps/mutant-13ba45d21032e74d)
 
 running 37 tests
 test tests::all_timeouts_with_the_flag_exit_three ... ok
@@ -217,7 +217,7 @@ test tests::hanging_baseline_times_out_and_kills_its_process_group ... ok
 
 test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.51s
 
-     Running unittests src/lib.rs (target/debug/deps/bughunter_engine-57a199b8f984835d)
+     Running unittests src/lib.rs (target/debug/deps/mutant_engine-57a199b8f984835d)
 
 running 15 tests
 test tests::does_not_mutate_inclusive_comparisons ... ok
@@ -238,10 +238,10 @@ test tests::results_are_stably_sorted_by_span ... ok
 
 test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (target/debug/deps/bughunter_runner-2a22d67c5e560972)
+     Running unittests src/lib.rs (target/debug/deps/mutant_runner-2a22d67c5e560972)
 
 running 10 tests
-test tests::bughunter_work_root_uses_configured_tmpdir ... ok
+test tests::mutant_work_root_uses_configured_tmpdir ... ok
 test tests::preexisting_run_directory_is_not_reused ... ok
 test tests::run_directory_and_work_roots_are_owner_only ... ok
 test tests::materialize_remaps_workspace_package_links_and_keeps_external_links ... ok
@@ -255,13 +255,13 @@ test tests::timeout_kills_background_processes_in_the_process_group ... ok
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.02s
 
-   Doc-tests bughunter_engine
+   Doc-tests mutant_engine
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-   Doc-tests bughunter_runner
+   Doc-tests mutant_runner
 
 running 0 tests
 

@@ -6,9 +6,9 @@ cd "$(dirname "$0")/.."
 printf '%s\n' 'CHECK: building debug binary'
 cargo build
 
-binary=./target/debug/bughunter
+binary=./target/debug/mutant
 if [[ ! -x "$binary" ]]; then
-  printf '%s\n' 'ERROR: cargo build completed without target/debug/bughunter' >&2
+  printf '%s\n' 'ERROR: cargo build completed without target/debug/mutant' >&2
   exit 1
 fi
 
@@ -75,7 +75,7 @@ for status in ("timeout", "error"):
 '
 
 printf '%s\n' 'CHECK: workspace symlink resolves to the materialized mutant'
-workspace="$(mktemp -d "${TMPDIR:-/tmp}/bughunter-gate.XXXXXX")"
+workspace="$(mktemp -d "${TMPDIR:-/tmp}/mutant-gate.XXXXXX")"
 cleanup() {
   rm -rf "$workspace"
 }
@@ -121,8 +121,8 @@ printf '%s\n' "$version_output" | python3 -c '
 import re
 import sys
 version = sys.stdin.read().strip()
-if not re.fullmatch(r"bughunter .*\d+\.\d+.*", version):
-    raise SystemExit(f"expected a bughunter version containing digit.digit, got {version!r}")
+if not re.fullmatch(r"mutant .*\d+\.\d+.*", version):
+    raise SystemExit(f"expected a mutant version containing digit.digit, got {version!r}")
 '
 
 printf '%s\n' 'CHECK: --fail-on-survivors fails on the access-check survivors'

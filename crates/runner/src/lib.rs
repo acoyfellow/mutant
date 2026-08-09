@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use bughunter_engine::Mutant;
+use mutant_engine::Mutant;
 use tokio::process::Command;
 use tokio::sync::Semaphore;
 use tokio::time::timeout;
@@ -298,14 +298,14 @@ fn create_run_directory() -> Result<PathBuf, String> {
         .as_nanos();
     let sequence = RUN_DIRECTORY_SEQUENCE.fetch_add(1, AtomicOrdering::Relaxed);
     let directory_name = format!("{}-{timestamp}-{sequence}", std::process::id());
-    create_run_directory_with_name(&bughunter_work_root(), &directory_name)
+    create_run_directory_with_name(&mutant_work_root(), &directory_name)
 }
 
 fn create_run_directory_with_name(
     work_root: &Path,
     directory_name: &str,
 ) -> Result<PathBuf, String> {
-    create_owner_only_directory_tree(work_root, "failed to create bughunter work directory")?;
+    create_owner_only_directory_tree(work_root, "failed to create mutant work directory")?;
     let materialization_root = work_root.join("runner-materializations");
     create_owner_only_directory_tree(
         &materialization_root,
@@ -327,12 +327,12 @@ fn create_run_directory_with_name(
     Ok(path)
 }
 
-fn bughunter_work_root() -> PathBuf {
-    bughunter_work_root_from(&temporary_directory())
+fn mutant_work_root() -> PathBuf {
+    mutant_work_root_from(&temporary_directory())
 }
 
-fn bughunter_work_root_from(temporary_directory: &Path) -> PathBuf {
-    temporary_directory.join("bh-work")
+fn mutant_work_root_from(temporary_directory: &Path) -> PathBuf {
+    temporary_directory.join("mutant-work")
 }
 
 fn temporary_directory() -> PathBuf {
@@ -513,11 +513,11 @@ fn compare_results(left: &MutantResult, right: &MutantResult) -> Ordering {
 #[cfg(test)]
 mod tests {
     use super::{
-        bughunter_work_root, bughunter_work_root_from, create_run_directory_with_name,
-        killed_count, materialize, run_mutants, temporary_directory_from, MutantResult,
-        MutantStatus, RunnerConfig,
+        create_run_directory_with_name, killed_count, materialize, mutant_work_root,
+        mutant_work_root_from, run_mutants, temporary_directory_from, MutantResult, MutantStatus,
+        RunnerConfig,
     };
-    use bughunter_engine::{Mutant, Operator};
+    use mutant_engine::{Mutant, Operator};
     use std::fs;
     use std::io;
     use std::os::unix::fs::PermissionsExt;
@@ -528,7 +528,7 @@ mod tests {
     static FIXTURE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
     fn runner_test_root() -> PathBuf {
-        bughunter_work_root().join("runner-tests")
+        mutant_work_root().join("runner-tests")
     }
 
     fn unique_work_root(name: &str) -> PathBuf {
@@ -636,14 +636,14 @@ mod tests {
     }
 
     #[test]
-    fn bughunter_work_root_uses_configured_tmpdir() {
+    fn mutant_work_root_uses_configured_tmpdir() {
         let configured_tmpdir = Path::new("configured-runner-tmpdir");
 
         assert_eq!(
-            bughunter_work_root_from(&temporary_directory_from(Some(
+            mutant_work_root_from(&temporary_directory_from(Some(
                 configured_tmpdir.as_os_str()
             ))),
-            configured_tmpdir.join("bh-work")
+            configured_tmpdir.join("mutant-work")
         );
     }
 

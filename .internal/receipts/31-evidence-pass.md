@@ -61,7 +61,7 @@ EXIT_STATUS cargo clippy --workspace --all-targets -- -D warnings=0
 
 $ cargo test --workspace
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.53s
-     Running unittests src/main.rs (target/debug/deps/bughunter-13ba45d21032e74d)
+     Running unittests src/main.rs (target/debug/deps/mutant-13ba45d21032e74d)
 
 running 37 tests
 test tests::all_errors_with_the_flag_exit_three ... ok
@@ -104,7 +104,7 @@ test tests::hanging_baseline_times_out_and_kills_its_process_group ... ok
 
 test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.51s
 
-     Running unittests src/lib.rs (target/debug/deps/bughunter_engine-57a199b8f984835d)
+     Running unittests src/lib.rs (target/debug/deps/mutant_engine-57a199b8f984835d)
 
 running 15 tests
 test tests::does_not_mutate_inclusive_comparisons ... ok
@@ -125,10 +125,10 @@ test tests::results_are_stably_sorted_by_span ... ok
 
 test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (target/debug/deps/bughunter_runner-2a22d67c5e560972)
+     Running unittests src/lib.rs (target/debug/deps/mutant_runner-2a22d67c5e560972)
 
 running 10 tests
-test tests::bughunter_work_root_uses_configured_tmpdir ... ok
+test tests::mutant_work_root_uses_configured_tmpdir ... ok
 test tests::run_directory_and_work_roots_are_owner_only ... ok
 test tests::preexisting_run_directory_is_not_reused ... ok
 test tests::materialize_remaps_workspace_package_links_and_keeps_external_links ... ok
@@ -142,13 +142,13 @@ test tests::concurrency_limit_bounds_parallel_test_commands ... ok
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.84s
 
-   Doc-tests bughunter_engine
+   Doc-tests mutant_engine
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-   Doc-tests bughunter_runner
+   Doc-tests mutant_runner
 
 running 0 tests
 
@@ -182,7 +182,7 @@ EXIT_STATUS ./scripts/gate-unique-ids.sh=0
 $ ./scripts/gate-crawl.sh
 CHECK: building debug binary
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
-(node:81801) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/jcoeyman/cloudflare/bughunter/examples/access-check/src/access.test.ts is not specified and it doesn't parse as CommonJS.
+(node:81801) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/jcoeyman/cloudflare/mutant/examples/access-check/src/access.test.ts is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 To eliminate this warning, add "type": "module" to /Users/jcoeyman/cloudflare/package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
@@ -408,14 +408,14 @@ index 537f7fe..afc99b6 100644
 --- a/README.md
 +++ b/README.md
 @@ -1,5 +1,7 @@
- # bughunter
+ # mutant
 
-+[![CI](https://github.com/acoyfellow/bughunter/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/acoyfellow/bughunter/actions/workflows/ci.yml)
++[![CI](https://github.com/acoyfellow/mutant/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/acoyfellow/mutant/actions/workflows/ci.yml)
 +
- ![bughunter](docs/social-card.jpg)
+ ![mutant](docs/social-card.jpg)
 
  A mutation-testing CLI for TypeScript. It changes one operator in your source, runs your real test
-@@ -15,23 +17,60 @@ $ bughunter run --repo ./my-app --file src/auth.ts \
+@@ -15,23 +17,60 @@ $ mutant run --repo ./my-app --file src/auth.ts \
  {"schema_version":2,"total":12,"killed":8,"survived":4,"timeout":0,"error":0,"evaluated":12,"score":0.6666666666666666,"mutants":[{"id":"a1b2c3d4e5f60708","line":31,"operator":"logical-and-to-or","status":"survived"}, ...]}
  ```
 
@@ -442,10 +442,10 @@ index 537f7fe..afc99b6 100644
 
 -140 mutants, zero timeouts, zero errors. Every suite was green before mutating.
 +```sh
-+git clone https://github.com/acoyfellow/bughunter.git
-+cd bughunter
++git clone https://github.com/acoyfellow/mutant.git
++cd mutant
 +cargo build --quiet
-+./target/debug/bughunter run \
++./target/debug/mutant run \
 +  --repo examples/access-check --file src/access.ts \
 +  --operators cond-boundary-gt,cond-boundary-lt,logical-and-to-or,logical-or-to-and,equality-strict-to-loose-neg,inequality-to-equality,return-true-to-false,return-false-to-true \
 +  --test 'node --experimental-strip-types --test src/access.test.ts' --json 2>/dev/null
@@ -508,7 +508,7 @@ index 537f7fe..afc99b6 100644
 +
  ## Install
 
- You need a Rust toolchain and a Unix host. bughunter must control process groups. Windows therefore
+ You need a Rust toolchain and a Unix host. mutant must control process groups. Windows therefore
 @@ -244,12 +295,15 @@ guessing how to parse it. The payload provides these top-level fields:
  Each mutant `id` is unique within a payload. It is a fixed-width lowercase FNV-1a hash.
 
@@ -539,7 +539,7 @@ index 537f7fe..afc99b6 100644
 -
 -```
 -cargo build
--./target/debug/bughunter run \
+-./target/debug/mutant run \
 -  --repo examples/access-check --file src/access.ts \
 -  --operators cond-boundary-gt,cond-boundary-lt,logical-and-to-or,logical-or-to-and,equality-strict-to-loose-neg,inequality-to-equality,return-true-to-false,return-false-to-true \
 -  --test 'node --experimental-strip-types --test src/access.test.ts' --json

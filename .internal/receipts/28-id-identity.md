@@ -10,7 +10,7 @@ Verbatim output:
 
 ```text
 CHECK: building debug binary
-   Compiling bughunter-cli v0.1.0 (/Users/jcoeyman/cloudflare/bughunter/crates/cli)
+   Compiling mutant-cli v0.1.0 (/Users/jcoeyman/cloudflare/mutant/crates/cli)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.44s
 CHECK: same-operator ids survive an earlier insertion
 ERROR: id changed after earlier insertion; existing function ids no longer match
@@ -29,7 +29,7 @@ Verbatim output:
 
 ```text
 CHECK: building debug binary
-   Compiling bughunter-cli v0.1.0 (/Users/jcoeyman/cloudflare/bughunter/crates/cli)
+   Compiling mutant-cli v0.1.0 (/Users/jcoeyman/cloudflare/mutant/crates/cli)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.38s
 CHECK: same-operator ids survive an earlier insertion
 PASS: same-operator ids survive an earlier insertion with one fresh id
@@ -61,7 +61,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 Verbatim output:
 
 ```text
-    Checking bughunter-cli v0.1.0 (/Users/jcoeyman/cloudflare/bughunter/crates/cli)
+    Checking mutant-cli v0.1.0 (/Users/jcoeyman/cloudflare/mutant/crates/cli)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.72s
 EXIT_STATUS: 0
 ```
@@ -86,11 +86,11 @@ test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.02s
 
-Doc-tests bughunter_engine
+Doc-tests mutant_engine
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-Doc-tests bughunter_runner
+Doc-tests mutant_runner
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
@@ -104,7 +104,7 @@ Commands and verbatim outputs:
 ```text
 COMMAND: ./scripts/gate.sh
 CHECK: building debug binary
-   Compiling bughunter-cli v0.1.0 (/Users/jcoeyman/cloudflare/bughunter/crates/cli)
+   Compiling mutant-cli v0.1.0 (/Users/jcoeyman/cloudflare/mutant/crates/cli)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.56s
 CHECK: access-check result schema, counts, score, survivors, timeouts, and errors
 CHECK: workspace symlink resolves to the materialized mutant

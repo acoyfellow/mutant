@@ -5,10 +5,10 @@ cd "$(dirname "$0")/.."
 
 cargo build
 
-binary=./target/debug/bughunter
-json_path="$(mktemp "${TMPDIR:-/tmp}/bughunter-sarif-json.XXXXXX")"
-sarif_path="$(mktemp "${TMPDIR:-/tmp}/bughunter-sarif-log.XXXXXX")"
-error_path="$(mktemp "${TMPDIR:-/tmp}/bughunter-sarif-error.XXXXXX")"
+binary=./target/debug/mutant
+json_path="$(mktemp "${TMPDIR:-/tmp}/mutant-sarif-json.XXXXXX")"
+sarif_path="$(mktemp "${TMPDIR:-/tmp}/mutant-sarif-log.XXXXXX")"
+error_path="$(mktemp "${TMPDIR:-/tmp}/mutant-sarif-error.XXXXXX")"
 cleanup() {
   rm -f "$json_path" "$sarif_path" "$error_path"
 }
@@ -61,7 +61,7 @@ declared_rule_ids = {rule.get("id") for rule in rules}
 for result in results:
     if result.get("ruleId") not in declared_rule_ids:
         raise SystemExit(f"undeclared ruleId: {result.get('ruleId')!r}")
-fingerprint_key = "bughunterMutantId/v1"
+fingerprint_key = "mutantId/v1"
 fingerprints = [
     result.get("partialFingerprints", {}).get(fingerprint_key) for result in results
 ]

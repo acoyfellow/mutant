@@ -6,9 +6,9 @@ cd "$(dirname "$0")/.."
 printf '%s\n' 'CHECK: building debug binary'
 cargo build
 
-binary=./target/debug/bughunter
-json_path="$(mktemp "${TMPDIR:-/tmp}/bughunter-crawl-json.XXXXXX")"
-sarif_path="$(mktemp "${TMPDIR:-/tmp}/bughunter-crawl-sarif.XXXXXX")"
+binary=./target/debug/mutant
+json_path="$(mktemp "${TMPDIR:-/tmp}/mutant-crawl-json.XXXXXX")"
+sarif_path="$(mktemp "${TMPDIR:-/tmp}/mutant-crawl-sarif.XXXXXX")"
 cleanup() {
   rm -f "$json_path" "$sarif_path"
 }

@@ -6,13 +6,13 @@ cd "$(dirname "$0")/.."
 printf '%s\n' 'CHECK: building debug binary'
 cargo build
 
-binary=./target/debug/bughunter
+binary=./target/debug/mutant
 if [[ ! -x "$binary" ]]; then
-  printf '%s\n' 'ERROR: cargo build completed without target/debug/bughunter' >&2
+  printf '%s\n' 'ERROR: cargo build completed without target/debug/mutant' >&2
   exit 1
 fi
 
-workspace="$(mktemp -d "${TMPDIR:-/tmp}/bughunter-id-stability.XXXXXX")"
+workspace="$(mktemp -d "${TMPDIR:-/tmp}/mutant-id-stability.XXXXXX")"
 cleanup() {
   rm -rf "$workspace"
 }

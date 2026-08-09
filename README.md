@@ -1,8 +1,8 @@
-# bughunter
+# mutant
 
-[![CI](https://github.com/acoyfellow/bughunter/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/acoyfellow/bughunter/actions/workflows/ci.yml)
+[![CI](https://github.com/acoyfellow/mutant/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/acoyfellow/mutant/actions/workflows/ci.yml)
 
-![bughunter](docs/social-card.jpg)
+![mutant](docs/social-card.jpg)
 
 A mutation-testing CLI for TypeScript. It changes one operator in your source, runs your real test
 suite against the change, and reports whether any test noticed.
@@ -11,7 +11,7 @@ A mutant your tests kill is a line your tests genuinely cover. A mutant that **s
 your tests execute but do not check. Line coverage cannot tell those apart. This can.
 
 ```
-$ bughunter run --repo ./my-app --file src/auth.ts \
+$ mutant run --repo ./my-app --file src/auth.ts \
     --operators logical-and-to-or,equality-strict-to-loose-neg \
     --test 'npx vitest run' --json
 {"schema_version":2,"total":12,"killed":8,"survived":4,"timeout":0,"error":0,"evaluated":12,"score":0.6666666666666666,"mutants":[{"id":"a1b2c3d4e5f60708","line":31,"operator":"logical-and-to-or","status":"survived"}, ...]}
@@ -26,10 +26,10 @@ and native TypeScript support, so it needs only Node 22.6+ and no install step.
 From a clean clone, copy and paste:
 
 ```sh
-git clone https://github.com/acoyfellow/bughunter.git
-cd bughunter
+git clone https://github.com/acoyfellow/mutant.git
+cd mutant
 cargo build --quiet
-./target/debug/bughunter run \
+./target/debug/mutant run \
   --repo examples/access-check --file src/access.ts \
   --operators cond-boundary-gt,cond-boundary-lt,logical-and-to-or,logical-or-to-and,equality-strict-to-loose-neg,inequality-to-equality,return-true-to-false,return-false-to-true \
   --test 'node --experimental-strip-types --test src/access.test.ts' --json 2>/dev/null
@@ -107,26 +107,26 @@ The broader non-reproducible report follows:
 
 ## Install
 
-You need a Rust toolchain and a Unix host. bughunter must control process groups. Windows therefore
+You need a Rust toolchain and a Unix host. mutant must control process groups. Windows therefore
 fails to compile. It does not degrade silently.
 
 ```
-git clone <this repo> && cd bughunter
+git clone <this repo> && cd mutant
 cargo build --release
-./target/release/bughunter --help
+./target/release/mutant --help
 ```
 
 ## Usage
 
 ```
-bughunter run --repo <DIR> --file <RELATIVE.ts|DIR|GLOB> --json [OPTIONS]
+mutant run --repo <DIR> --file <RELATIVE.ts|DIR|GLOB> --json [OPTIONS]
 ```
 
 | flag | meaning |
 |---|---|
 | `--repo <DIR>` | repository root; the test command runs here |
 | `--file <REL>` | source file, directory, or glob to mutate, relative to `--repo` |
-| `--config <PATH>` | read configuration from `PATH` instead of `--repo/bughunter.toml` |
+| `--config <PATH>` | read configuration from `PATH` instead of `--repo/mutant.toml` |
 | `--operators <IDS>` | comma-separated operator ids; required unless the config supplies them |
 | `--test <CMD>` | test command, required unless the config supplies it |
 | `--json` | emit JSON on stdout |
@@ -136,14 +136,14 @@ bughunter run --repo <DIR> --file <RELATIVE.ts|DIR|GLOB> --json [OPTIONS]
 | `--concurrency N` | mutants in flight, default 4 |
 | `--skip-baseline` | do not verify the suite passes before mutating |
 | `--fail-on-survivors` | gate CI: exit 2 on survivors, exit 3 on unevaluated mutants |
-| `--version` | print the installed bughunter version |
+| `--version` | print the installed mutant version |
 
 `--sarif` can be combined with `--json`.
 
 ### Configuration
 
-bughunter reads `bughunter.toml` from `--repo` when it exists. Use `--config <PATH>` to read a
-specific file. See [`bughunter.toml.example`](bughunter.toml.example).
+mutant reads `mutant.toml` from `--repo` when it exists. Use `--config <PATH>` to read a
+specific file. See [`mutant.toml.example`](mutant.toml.example).
 
 ```toml
 test = "npx vitest run"
@@ -180,7 +180,7 @@ Exit `3` protects you from a false pass. A whole run can fail: a bound port, a f
 memory. No mutant then survives, because no mutant ran. A gate that looks only for survivors reports
 success. It tested nothing. Unevaluated mutants therefore fail the gate on their own.
 
-If survivors and unevaluated mutants both appear, bughunter exits `2`. A survivor tells you more.
+If survivors and unevaluated mutants both appear, mutant exits `2`. A survivor tells you more.
 
 ### Operators
 
@@ -206,29 +206,29 @@ Eight, each a single-token change:
 | `timeout` | the suite hung; its whole process group was killed |
 | `error` | the mutant could not be evaluated |
 
-bughunter never counts `timeout` or `error` as `killed`. A hung suite is an unknown, not a success.
+mutant never counts `timeout` or `error` as `killed`. A hung suite is an unknown, not a success.
 
 ## Trust boundary
 
-`--test` is trusted input. bughunter is not a security sandbox. It runs your `--test` command with `sh -c`.
+`--test` is trusted input. mutant is not a security sandbox. It runs your `--test` command with `sh -c`.
 That command can do anything your shell can do.
 
 The baseline check runs before materialization, with its working directory set directly to the real `--repo`.
-For each mutant, bughunter canonicalizes and validates the source path is under `--repo`, then recursively
+For each mutant, mutant canonicalizes and validates the source path is under `--repo`, then recursively
 copies the repository without `.git` into a mode-`0700` directory under
-`$TMPDIR/bh-work/runner-materializations/<pid>-<time>-<sequence>`, preserving original file permissions,
+`$TMPDIR/mutant-work/runner-materializations/<pid>-<time>-<sequence>`, preserving original file permissions,
 and writes the mutated source only there. The per-mutant repository copy holds your secrets in cleartext,
 including `.env`, `.dev.vars`, credentials, and tokens. Per-mutant `sh -c` commands run in that temporary
 copy, which is removed afterward.
 
-bughunter creates each run directory fresh with mode `0700` and refuses to reuse an existing directory.
+mutant creates each run directory fresh with mode `0700` and refuses to reuse an existing directory.
 This behavior matters on a shared host. Another user can create a predictable path first. That user then
 receives your secrets in cleartext.
 
 However, `node_modules` regular files and dependency directories are symlinked to their originals, so a
 per-mutant test can write through those links to real dependencies. A test command can also name an absolute
 path and write anywhere the invoking user can access. Process-group handling limits timeout orphans; it does
-not limit filesystem access. Do not point bughunter at a repository whose test command or dependencies you
+not limit filesystem access. Do not point mutant at a repository whose test command or dependencies you
 do not trust.
 
 ## How it works
@@ -248,7 +248,7 @@ Each mutant is evaluated in its own materialized copy of the repository, so muta
 other or overwrite the original source. `node_modules` is symlinked, not copied; see [Trust boundary](#trust-boundary).
 
 tokio supervises execution. A `Semaphore` bounds concurrency. Each mutant gets its own timeout.
-bughunter spawns every test process into its own process group with `setsid`. A timeout can therefore
+mutant spawns every test process into its own process group with `setsid`. A timeout can therefore
 `killpg` the whole group.
 
 This matters because vitest spawns worker children. If you kill only the shell, those workers keep
@@ -256,7 +256,7 @@ running and eventually exhaust the host. One test in the suite genuinely fails w
 
 ## Baseline check
 
-bughunter runs your suite once before it mutates anything. If that run fails, bughunter stops:
+mutant runs your suite once before it mutates anything. If that run fails, mutant stops:
 
 ```
 error: baseline test command failed with exit status: 1 in /path/to/repo; mutation results
@@ -266,7 +266,7 @@ would be meaningless because every mutant would be reported killed. Fix the suit
 
 This check separates a real result from a number-shaped artifact. A red suite reports every mutant as
 `killed`, and the score then reads 100%. A suite that asserts nothing reports every mutant as
-`survived`. Neither number tells you anything. bughunter therefore refuses to produce one.
+`survived`. Neither number tells you anything. mutant therefore refuses to produce one.
 
 ## Reading the output
 
@@ -317,7 +317,7 @@ nothing was measured. Always report `n = evaluated` next to a score.
 
 ### Mutation density and interpreting score
 
-Operator coverage is deliberately narrow: bughunter has eight operators. Do not add operators merely
+Operator coverage is deliberately narrow: mutant has eight operators. Do not add operators merely
 to inflate the sample; that would change the access-check fixture's contractual total of 16 mutants
 and break its regression gate. A small file can therefore yield very few mutants, and a score over a
 handful of mutants is an anecdote, not a metric.

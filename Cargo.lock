@@ -21,36 +21,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b588b76d00fde79687d7646a9b5bdf3cc0f655e0bbd080335a95d7e96f3587da"
 
 [[package]]
-name = "bughunter-cli"
-version = "0.1.0"
-dependencies = [
- "bughunter-engine",
- "bughunter-runner",
- "tokio",
-]
-
-[[package]]
-name = "bughunter-engine"
-version = "0.1.0"
-dependencies = [
- "oxc_allocator",
- "oxc_ast",
- "oxc_ast_visit",
- "oxc_parser",
- "oxc_span",
- "oxc_syntax",
-]
-
-[[package]]
-name = "bughunter-runner"
-version = "0.1.0"
-dependencies = [
- "bughunter-engine",
- "libc",
- "tokio",
-]
-
-[[package]]
 name = "bytes"
 version = "1.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -148,6 +118,36 @@ dependencies = [
  "libc",
  "wasi",
  "windows-sys",
+]
+
+[[package]]
+name = "mutant"
+version = "0.0.1"
+dependencies = [
+ "mutant-engine",
+ "mutant-runner",
+ "tokio",
+]
+
+[[package]]
+name = "mutant-engine"
+version = "0.0.1"
+dependencies = [
+ "oxc_allocator",
+ "oxc_ast",
+ "oxc_ast_visit",
+ "oxc_parser",
+ "oxc_span",
+ "oxc_syntax",
+]
+
+[[package]]
+name = "mutant-runner"
+version = "0.0.1"
+dependencies = [
+ "libc",
+ "mutant-engine",
+ "tokio",
 ]
 
 [[package]]

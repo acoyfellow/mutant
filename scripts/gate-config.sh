@@ -6,15 +6,15 @@ cd "$(dirname "$0")/.."
 printf '%s\n' 'CHECK: building debug binary'
 cargo build
 
-binary=./target/debug/bughunter
-workspace="$(mktemp -d "${TMPDIR:-/tmp}/bughunter-config.XXXXXX")"
+binary=./target/debug/mutant
+workspace="$(mktemp -d "${TMPDIR:-/tmp}/mutant-config.XXXXXX")"
 cleanup() {
   rm -rf "$workspace"
 }
 trap cleanup EXIT
 
 mkdir -p "$workspace/src"
-cat > "$workspace/bughunter.toml" <<'EOF'
+cat > "$workspace/mutant.toml" <<'EOF'
 test = "node --experimental-strip-types --test src/policy.test.ts"
 operators = ["logical-and-to-or", "return-true-to-false"]
 timeout = 5

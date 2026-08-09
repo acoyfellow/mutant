@@ -1,5 +1,5 @@
-use bughunter_engine::{try_mutants, Operator};
-use bughunter_runner::{MutantResult, MutantStatus, Runner, RunnerConfig};
+use mutant_engine::{try_mutants, Operator};
+use mutant_runner::{MutantResult, MutantStatus, Runner, RunnerConfig};
 use std::env;
 use std::fs;
 use std::io::{self, Write};
@@ -18,7 +18,7 @@ const NO_SUCH_PROCESS: i32 = 3;
 
 const DEFAULT_TIMEOUT_MS: u64 = 30_000;
 const DEFAULT_CONCURRENCY: usize = 4;
-const CONFIG_FILE_NAME: &str = "bughunter.toml";
+const CONFIG_FILE_NAME: &str = "mutant.toml";
 const MILLISECONDS_PER_SECOND: u64 = 1_000;
 
 #[tokio::main]
@@ -33,10 +33,10 @@ async fn main() {
     }
 }
 
-const USAGE: &str = "bughunter - mutation testing for TypeScript
+const USAGE: &str = "mutant - mutation testing for TypeScript
 
 USAGE:
-  bughunter run --repo <DIR> --file <RELATIVE.ts|DIR|GLOB> --json [OPTIONS]
+  mutant run --repo <DIR> --file <RELATIVE.ts|DIR|GLOB> --json [OPTIONS]
 
 REQUIRED:
   --repo <DIR>          repository root; the test command runs here
@@ -44,7 +44,7 @@ REQUIRED:
   --json                emit JSON on stdout
 
 CONFIGURATION:
-  --config <PATH>       read configuration from PATH instead of --repo/bughunter.toml
+  --config <PATH>       read configuration from PATH instead of --repo/mutant.toml
   --operators <IDS>     comma-separated operator ids; required unless set in config
   --test <CMD>          test command; required unless set in config
 
@@ -55,7 +55,7 @@ OPTIONS:
   --concurrency N       mutants in flight, default 4
   --skip-baseline       do not verify the suite passes before mutating
   --fail-on-survivors   gate on survivors and unevaluated mutants
-  --version             print the bughunter version
+  --version             print the mutant version
 
 OPERATORS:
   cond-boundary-gt              >   ->  >=
@@ -153,7 +153,7 @@ async fn run(arguments: Vec<String>) -> Result<i32, String> {
 }
 
 fn version_output() -> String {
-    format!("bughunter {}", env!("CARGO_PKG_VERSION"))
+    format!("mutant {}", env!("CARGO_PKG_VERSION"))
 }
 
 fn exit_code_for_results(fail_on_survivors: bool, results: &[MutantResult]) -> i32 {
@@ -199,7 +199,7 @@ struct ConfigOptions {
 struct FilePlan {
     file: PathBuf,
     source: String,
-    mutants: Vec<bughunter_engine::Mutant>,
+    mutants: Vec<mutant_engine::Mutant>,
 }
 
 struct FileRun {
@@ -298,7 +298,7 @@ struct LineRange {
 fn parse_run_arguments(arguments: Vec<String>) -> Result<RunOptions, String> {
     let mut arguments = arguments.into_iter();
     if arguments.next().as_deref() != Some("run") {
-        return Err("expected the run command; try bughunter --help".to_owned());
+        return Err("expected the run command; try mutant --help".to_owned());
     }
 
     let mut repository = None;
@@ -404,7 +404,7 @@ fn load_config(repository: &Path, explicit_path: Option<&Path>) -> Result<Config
             Ok(ConfigOptions::default())
         }
         Err(error) => Err(format!(
-            "failed to read bughunter config {}: {error}",
+            "failed to read mutant config {}: {error}",
             path.display()
         )),
     }
@@ -511,7 +511,7 @@ fn parse_config(contents: &str, path: &Path) -> Result<ConfigOptions, String> {
 
 fn config_parse_error(path: &Path, line_number: usize, detail: &str) -> String {
     format!(
-        "invalid bughunter config {}:{line_number}: {detail}",
+        "invalid mutant config {}:{line_number}: {detail}",
         path.display()
     )
 }
@@ -592,9 +592,9 @@ fn parse_line_range(value: &str) -> Result<LineRange, String> {
 }
 
 fn select_line_range(
-    mutants: Vec<bughunter_engine::Mutant>,
+    mutants: Vec<mutant_engine::Mutant>,
     line_range: Option<LineRange>,
-) -> Vec<bughunter_engine::Mutant> {
+) -> Vec<mutant_engine::Mutant> {
     let Some(line_range) = line_range else {
         return mutants;
     };
@@ -1052,7 +1052,7 @@ fn write_multi_sarif_to<W: Write>(file_runs: &[FileRun], output: &mut W) -> io::
     output.write_all(b"{\"$schema\":")?;
     write_json_string(output, "https://json.schemastore.org/sarif-2.1.0.json")?;
     output.write_all(
-        b",\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"bughunter\",\"informationUri\":\"https://github.com/acoyfellow/bughunter\",\"semanticVersion\":",
+        b",\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"mutant\",\"informationUri\":\"https://github.com/acoyfellow/mutant\",\"semanticVersion\":",
     )?;
     write_json_string(output, env!("CARGO_PKG_VERSION"))?;
     output.write_all(b",\"rules\":[")?;
@@ -1099,7 +1099,7 @@ fn write_multi_sarif_to<W: Write>(file_runs: &[FileRun], output: &mut W) -> io::
                 "{{\"startLine\":{},\"startColumn\":{}}}",
                 result.mutant.line, result.mutant.column
             )?;
-            output.write_all(b"}}],\"partialFingerprints\":{\"bughunterMutantId/v1\":")?;
+            output.write_all(b"}}],\"partialFingerprints\":{\"mutantId/v1\":")?;
             write_json_string(output, &mutant_id)?;
             output.write_all(b"}}")?;
         }
@@ -1120,7 +1120,7 @@ fn write_sarif_to<W: Write>(
     output.write_all(b"{\"$schema\":")?;
     write_json_string(output, "https://json.schemastore.org/sarif-2.1.0.json")?;
     output.write_all(
-        b",\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"bughunter\",\"informationUri\":\"https://github.com/acoyfellow/bughunter\",\"semanticVersion\":",
+        b",\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"mutant\",\"informationUri\":\"https://github.com/acoyfellow/mutant\",\"semanticVersion\":",
     )?;
     write_json_string(output, env!("CARGO_PKG_VERSION"))?;
     output.write_all(b",\"rules\":[")?;
@@ -1154,7 +1154,7 @@ fn write_sarif_to<W: Write>(
             "{{\"startLine\":{},\"startColumn\":{}}}",
             result.mutant.line, result.mutant.column
         )?;
-        output.write_all(b"}}],\"partialFingerprints\":{\"bughunterMutantId/v1\":")?;
+        output.write_all(b"}}],\"partialFingerprints\":{\"mutantId/v1\":")?;
         write_json_string(output, &mutant_id)?;
         output.write_all(b"}}")?;
     }
@@ -1235,7 +1235,7 @@ impl ResultSummary {
 fn stable_mutant_id(
     file: &Path,
     source: &str,
-    mutant: &bughunter_engine::Mutant,
+    mutant: &mutant_engine::Mutant,
     tiebreak_index: u64,
 ) -> String {
     let original = source
@@ -1255,9 +1255,9 @@ fn stable_mutant_id(
 }
 
 fn contextual_tiebreak_index(
-    generated: &[bughunter_engine::Mutant],
+    generated: &[mutant_engine::Mutant],
     source: &str,
-    mutant: &bughunter_engine::Mutant,
+    mutant: &mutant_engine::Mutant,
 ) -> u64 {
     let context = mutant_identity_context(source, mutant);
     let matching = generated
@@ -1276,7 +1276,7 @@ fn contextual_tiebreak_index(
         .map_or(0, |index| index as u64 + 1)
 }
 
-fn mutant_identity_context(source: &str, mutant: &bughunter_engine::Mutant) -> String {
+fn mutant_identity_context(source: &str, mutant: &mutant_engine::Mutant) -> String {
     const WINDOW_CHARACTERS: usize = 96;
 
     let span_start = mutant.span_start as usize;
@@ -1413,8 +1413,8 @@ mod tests {
         write_multi_sarif_to, write_sarif_to, FileRun, LineRange, ResultSummary, RunOptions,
         CONFIG_FILE_NAME, DEFAULT_CONCURRENCY, DEFAULT_TIMEOUT_MS,
     };
-    use bughunter_engine::{mutants, Mutant, Operator};
-    use bughunter_runner::{MutantResult, MutantStatus};
+    use mutant_engine::{mutants, Mutant, Operator};
+    use mutant_runner::{MutantResult, MutantStatus};
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1525,7 +1525,7 @@ mod tests {
         };
 
         fs::remove_dir_all(&fixture).unwrap();
-        assert!(error.contains("invalid bughunter config"), "{error}");
+        assert!(error.contains("invalid mutant config"), "{error}");
         assert!(error.contains("expected a quoted string"), "{error}");
     }
 
@@ -1608,7 +1608,7 @@ mod tests {
     #[test]
     fn unparseable_source_is_an_error_not_an_empty_result() {
         let broken = "export function f(a: number) {\n  if (a > 1) return true;\n";
-        let failure = bughunter_engine::try_mutants(broken, "broken.ts", &Operator::ALL)
+        let failure = mutant_engine::try_mutants(broken, "broken.ts", &Operator::ALL)
             .expect_err("a truncated file must not parse");
         assert!(failure.to_string().contains("failed to parse broken.ts"));
         assert!(!failure.diagnostics.is_empty());
@@ -1625,7 +1625,7 @@ mod tests {
     fn version_output_uses_the_package_version() {
         assert_eq!(
             version_output(),
-            format!("bughunter {}", env!("CARGO_PKG_VERSION"))
+            format!("mutant {}", env!("CARGO_PKG_VERSION"))
         );
     }
 
@@ -1712,7 +1712,7 @@ mod tests {
         let output = String::from_utf8(output).unwrap();
         assert_eq!(output.matches("\"partialFingerprints\":").count(), 1);
         assert!(output.contains("\"ruleId\":\"logical-and-to-or\""));
-        assert!(output.contains("\"bughunterMutantId/v1\":\""));
+        assert!(output.contains("\"mutantId/v1\":\""));
     }
 
     #[test]
@@ -1752,7 +1752,7 @@ mod tests {
 
         let output = String::from_utf8(output).unwrap();
         let fingerprints = output
-            .split("\"bughunterMutantId/v1\":\"")
+            .split("\"mutantId/v1\":\"")
             .skip(1)
             .map(|entry| entry.split('\"').next().unwrap())
             .collect::<Vec<_>>();
@@ -2137,7 +2137,7 @@ mod tests {
             .as_nanos();
         let sequence = FIXTURE_DIRECTORY_SEQUENCE.fetch_add(1, Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!(
-            "bughunter-crawl-{}-{timestamp}-{sequence}",
+            "mutant-crawl-{}-{timestamp}-{sequence}",
             std::process::id()
         ));
         fs::create_dir(&path).unwrap();
@@ -2151,7 +2151,7 @@ mod tests {
             .as_nanos();
         let sequence = FIXTURE_DIRECTORY_SEQUENCE.fetch_add(1, Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!(
-            "bughunter-config-{}-{timestamp}-{sequence}",
+            "mutant-config-{}-{timestamp}-{sequence}",
             std::process::id()
         ));
         fs::create_dir(&path).unwrap();

@@ -37,7 +37,7 @@ jobs:
       - name: example fixture yields the expected survivors
         run: |
           cargo build
-          ./target/debug/bughunter run \
+          ./target/debug/mutant run \
             --repo examples/access-check --file src/access.ts \
             --operators cond-boundary-gt,cond-boundary-lt,logical-and-to-or,logical-or-to-and,equality-strict-to-loose-neg,inequality-to-equality,return-true-to-false,return-false-to-true \
             --test 'node --experimental-strip-types --test src/access.test.ts' \
