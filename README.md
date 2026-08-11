@@ -351,6 +351,17 @@ Honest list.
 - **`--concurrency` above your core count slows the run down.** A suite that binds a fixed port
   cannot run in parallel with itself at all.
 
+## Closing the gaps automatically
+
+`mutant` reports survivors. It does not write the tests that kill them.
+
+[mutant-nightly](https://github.com/acoyfellow/mutant-nightly) runs this CLI on a schedule, drafts
+a test for each survivor, and opens a pull request. A drafted test ships only if it passes against
+unmodified source, fails when the mutant is applied, and leaves the existing suite green. Tests that
+pass with the mutant applied are discarded, so every test in the pull request provably closes a gap.
+
+Use `mutant` when you want the report. Use `mutant-nightly` when you want the report acted on.
+
 ## Tests
 
 ```
