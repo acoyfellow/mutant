@@ -1,0 +1,25 @@
+examples/access-check/.gitignore
+  s_4667e7f6e7a043::t_5718c565a58634 1
+examples/access-check/package-lock.json
+  s_4667e7f6e7a043::t_c9a8f78ecbdb04 1-27
+examples/access-check/package.json
+  s_4667e7f6e7a043::t_385da566395a8e 1-8
+examples/access-check/tsconfig.json
+  s_4667e7f6e7a043::t_3d115a1bffb29f 1-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.10",
+  "base_commit_sha": "9f9605ad1ce4a6cb10b9f8f15f7c7515625cafb7",
+  "prompts": {},
+  "sessions": {
+    "s_4667e7f6e7a043": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "019fd3e5-115f-7258-bf75-ed9feae57a66",
+        "model": "grok-4.6"
+      },
+      "human_author": "acoyfellow <coeyman@gmail.com>"
+    }
+  }
+}
