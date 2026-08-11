@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/acoyfellow/mutant/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/acoyfellow/mutant/actions/workflows/ci.yml)
 
-![mutant](docs/social-card.jpg)
+![mutant](docs/banner.jpg)
 
 A mutation-testing CLI for TypeScript. It changes one operator in your source, runs your real test
 suite against the change, and reports whether any test noticed.
