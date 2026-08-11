@@ -1,0 +1,8 @@
+{
+  "name": "access-check",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}
