@@ -54,6 +54,7 @@ OPTIONS:
   --timeout-ms N        per-mutant timeout, default 30000
   --concurrency N       mutants in flight, default 4
   --skip-baseline       do not verify the suite passes before mutating
+  --skip-invalid        typecheck each mutant and skip invalid mutations
   --fail-on-survivors   gate on survivors and unevaluated mutants
   --version             print the mutant version
 
@@ -72,12 +73,13 @@ STATUSES:
   survived   the suite passed, so no test detects it: a test gap
   timeout    the suite hung and its process group was killed
   error      the mutant could not be evaluated
+  invalid    the mutation failed typechecking and tests did not run
 
 EXIT CODES:
   0  the run completed and JSON was written without a selected gate failure
   1  a usage, parse, or baseline error occurred
   2  --fail-on-survivors found one or more surviving mutants; takes precedence over exit 3
-  3  --fail-on-survivors found one or more timed-out or errored mutants and no survivors
+  3  --fail-on-survivors found one or more timed-out, errored, or invalid mutants and no survivors
 
 A surviving mutant is a fact about your tests, not a proven bug.
 ";
@@ -114,7 +116,8 @@ async fn run(arguments: Vec<String>) -> Result<i32, String> {
             format!("({}) 1>&2", options.test_command),
             Duration::from_millis(options.timeout_ms),
             options.concurrency,
-        );
+        )
+        .with_skip_invalid(options.skip_invalid);
         let runner = Runner::new(configuration);
         let mut results = runner.run(&plan.mutants).await;
         results.sort_by_key(|result| (result.mutant.span_start, result.mutant.operator));
@@ -166,10 +169,12 @@ fn exit_code_for_results(fail_on_survivors: bool, results: &[MutantResult]) -> i
     {
         return 2;
     }
-    if results
-        .iter()
-        .any(|result| matches!(result.status, MutantStatus::Timeout | MutantStatus::Error))
-    {
+    if results.iter().any(|result| {
+        matches!(
+            result.status,
+            MutantStatus::Timeout | MutantStatus::Error | MutantStatus::Invalid
+        )
+    }) {
         return 3;
     }
     0
@@ -185,6 +190,7 @@ struct RunOptions {
     line_range: Option<LineRange>,
     sarif: Option<PathBuf>,
     skip_baseline: bool,
+    skip_invalid: bool,
     fail_on_survivors: bool,
 }
 
@@ -312,6 +318,7 @@ fn parse_run_arguments(arguments: Vec<String>) -> Result<RunOptions, String> {
     let mut sarif = None;
     let mut json = false;
     let mut skip_baseline = false;
+    let mut skip_invalid = false;
     let mut fail_on_survivors = false;
 
     while let Some(argument) = arguments.next() {
@@ -349,6 +356,7 @@ fn parse_run_arguments(arguments: Vec<String>) -> Result<RunOptions, String> {
             "--json" => json = true,
             "--sarif" => sarif = Some(PathBuf::from(next_value(&mut arguments, "--sarif")?)),
             "--skip-baseline" => skip_baseline = true,
+            "--skip-invalid" => skip_invalid = true,
             "--fail-on-survivors" => fail_on_survivors = true,
             _ => return Err(format!("unknown argument {argument}")),
         }
@@ -390,6 +398,7 @@ fn parse_run_arguments(arguments: Vec<String>) -> Result<RunOptions, String> {
         line_range,
         sarif,
         skip_baseline,
+        skip_invalid,
         fail_on_survivors,
     })
 }
@@ -906,12 +915,13 @@ fn write_multi_json_to<W: Write>(file_runs: &[FileRun], output: &mut W) -> io::R
     let summary = ResultSummary::from_file_runs(file_runs);
     write!(
         output,
-        "{{\"schema_version\":2,\"total\":{},\"killed\":{},\"survived\":{},\"timeout\":{},\"error\":{},\"evaluated\":{},\"score\":",
+        "{{\"schema_version\":2,\"total\":{},\"killed\":{},\"survived\":{},\"timeout\":{},\"error\":{},\"invalid\":{},\"evaluated\":{},\"score\":",
         summary.total,
         summary.killed,
         summary.survived,
         summary.timeout,
         summary.error,
+        summary.invalid,
         summary.evaluated,
     )?;
     match summary.score {
@@ -940,12 +950,13 @@ fn write_json_file_entry<W: Write>(file_run: &FileRun, output: &mut W) -> io::Re
     write_json_string(output, &file_run.file.to_string_lossy())?;
     write!(
         output,
-        ",\"total\":{},\"killed\":{},\"survived\":{},\"timeout\":{},\"error\":{},\"evaluated\":{},\"score\":",
+        ",\"total\":{},\"killed\":{},\"survived\":{},\"timeout\":{},\"error\":{},\"invalid\":{},\"evaluated\":{},\"score\":",
         summary.total,
         summary.killed,
         summary.survived,
         summary.timeout,
         summary.error,
+        summary.invalid,
         summary.evaluated,
     )?;
     match summary.score {
@@ -993,12 +1004,13 @@ fn write_json_to<W: Write>(
         try_mutants(source, &file.to_string_lossy(), &Operator::ALL).unwrap_or_default();
     write!(
         output,
-        "{{\"schema_version\":2,\"total\":{},\"killed\":{},\"survived\":{},\"timeout\":{},\"error\":{},\"evaluated\":{},\"score\":",
+        "{{\"schema_version\":2,\"total\":{},\"killed\":{},\"survived\":{},\"timeout\":{},\"error\":{},\"invalid\":{},\"evaluated\":{},\"score\":",
         summary.total,
         summary.killed,
         summary.survived,
         summary.timeout,
         summary.error,
+        summary.invalid,
         summary.evaluated,
     )?;
     match summary.score {
@@ -1178,6 +1190,7 @@ struct ResultSummary {
     survived: usize,
     timeout: usize,
     error: usize,
+    invalid: usize,
     evaluated: usize,
     score: Option<f64>,
 }
@@ -1190,6 +1203,7 @@ impl ResultSummary {
             survived: 0,
             timeout: 0,
             error: 0,
+            invalid: 0,
             evaluated: 0,
             score: None,
         };
@@ -1199,6 +1213,7 @@ impl ResultSummary {
                 MutantStatus::Survived => summary.survived += 1,
                 MutantStatus::Timeout => summary.timeout += 1,
                 MutantStatus::Error => summary.error += 1,
+                MutantStatus::Invalid => summary.invalid += 1,
             }
         }
         summary.evaluated = summary.killed + summary.survived;
@@ -1214,6 +1229,7 @@ impl ResultSummary {
             survived: 0,
             timeout: 0,
             error: 0,
+            invalid: 0,
             evaluated: 0,
             score: None,
         };
@@ -1224,6 +1240,7 @@ impl ResultSummary {
             summary.survived += file_summary.survived;
             summary.timeout += file_summary.timeout;
             summary.error += file_summary.error;
+            summary.invalid += file_summary.invalid;
             summary.evaluated += file_summary.evaluated;
         }
         summary.score =
@@ -1402,6 +1419,7 @@ fn status_id(status: MutantStatus) -> &'static str {
         MutantStatus::Survived => "survived",
         MutantStatus::Timeout => "timeout",
         MutantStatus::Error => "error",
+        MutantStatus::Invalid => "invalid",
     }
 }
 
@@ -1580,7 +1598,7 @@ mod tests {
         for operator in Operator::ALL {
             assert!(super::USAGE.contains(operator.id()), "{}", operator.id());
         }
-        for status in ["killed", "survived", "timeout", "error"] {
+        for status in ["killed", "survived", "timeout", "error", "invalid"] {
             assert!(super::USAGE.contains(status), "{status}");
         }
     }
@@ -1603,6 +1621,26 @@ mod tests {
         let mut opted_in = base;
         opted_in.push("--skip-baseline".to_owned());
         assert!(parse_run_arguments(opted_in).unwrap().skip_baseline);
+    }
+
+    #[test]
+    fn skip_invalid_defaults_to_off_and_is_opt_in() {
+        let base = vec![
+            "run".to_owned(),
+            "--repo".to_owned(),
+            "fixture".to_owned(),
+            "--file".to_owned(),
+            "source.ts".to_owned(),
+            "--operators".to_owned(),
+            "logical-and-to-or".to_owned(),
+            "--test".to_owned(),
+            "true".to_owned(),
+            "--json".to_owned(),
+        ];
+        assert!(!parse_run_arguments(base.clone()).unwrap().skip_invalid);
+        let mut opted_in = base;
+        opted_in.push("--skip-invalid".to_owned());
+        assert!(parse_run_arguments(opted_in).unwrap().skip_invalid);
     }
 
     #[test]
@@ -1657,24 +1695,26 @@ mod tests {
             result(MutantStatus::Survived, None),
             result(MutantStatus::Timeout, None),
             result(MutantStatus::Error, Some("disk full")),
+            result(MutantStatus::Invalid, Some("typecheck failed")),
         ];
         let summary = ResultSummary::from_results(&results);
 
-        assert_eq!(summary.total, 5);
+        assert_eq!(summary.total, 6);
         assert_eq!(summary.killed, 2);
         assert_eq!(summary.survived, 1);
         assert_eq!(summary.timeout, 1);
         assert_eq!(summary.error, 1);
+        assert_eq!(summary.invalid, 1);
         assert_eq!(summary.evaluated, 3);
         assert_eq!(summary.score, Some(2.0 / 3.0));
         assert_eq!(
             summary.total,
-            summary.killed + summary.survived + summary.timeout + summary.error
+            summary.killed + summary.survived + summary.timeout + summary.error + summary.invalid
         );
         let mut output = Vec::new();
         write_json_to(Path::new("fixture.ts"), "&&", &results, &mut output).unwrap();
         assert!(String::from_utf8(output).unwrap().starts_with(
-            "{\"schema_version\":2,\"total\":5,\"killed\":2,\"survived\":1,\"timeout\":1,\"error\":1,\"evaluated\":3,\"score\":0.6666666666666666,"
+            "{\"schema_version\":2,\"total\":6,\"killed\":2,\"survived\":1,\"timeout\":1,\"error\":1,\"invalid\":1,\"evaluated\":3,\"score\":0.6666666666666666,"
         ));
     }
 
@@ -1683,6 +1723,7 @@ mod tests {
         let results = [
             result(MutantStatus::Timeout, None),
             result(MutantStatus::Error, Some("disk full")),
+            result(MutantStatus::Invalid, Some("typecheck failed")),
         ];
         let summary = ResultSummary::from_results(&results);
         let mut output = Vec::new();
@@ -1917,6 +1958,17 @@ mod tests {
     }
 
     #[test]
+    fn invalid_mutants_with_the_flag_exit_three() {
+        assert_eq!(
+            exit_code_for_results(
+                true,
+                &[result(MutantStatus::Invalid, Some("typecheck failed"))],
+            ),
+            3
+        );
+    }
+
+    #[test]
     fn survivor_takes_precedence_over_an_error() {
         assert_eq!(
             exit_code_for_results(
@@ -2017,6 +2069,7 @@ mod tests {
                 results: vec![
                     result(MutantStatus::Timeout, None),
                     result(MutantStatus::Error, Some("disk full")),
+                    result(MutantStatus::Invalid, Some("typecheck failed")),
                 ],
             },
         ];
@@ -2051,6 +2104,13 @@ mod tests {
         assert_eq!(
             overall.error,
             per_file.iter().map(|summary| summary.error).sum::<usize>()
+        );
+        assert_eq!(
+            overall.invalid,
+            per_file
+                .iter()
+                .map(|summary| summary.invalid)
+                .sum::<usize>()
         );
         assert_eq!(
             overall.evaluated,
@@ -2111,6 +2171,7 @@ mod tests {
             line_range: None,
             sarif: None,
             skip_baseline: false,
+            skip_invalid: false,
             fail_on_survivors: false,
         };
         let started = Instant::now();

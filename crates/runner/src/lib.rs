@@ -7,6 +7,7 @@ use std::fs;
 use std::io;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -25,6 +26,7 @@ pub struct RunnerConfig {
     pub test_command: String,
     pub timeout: Duration,
     pub concurrency: usize,
+    pub skip_invalid: bool,
 }
 
 impl RunnerConfig {
@@ -41,7 +43,13 @@ impl RunnerConfig {
             test_command: test_command.into(),
             timeout,
             concurrency,
+            skip_invalid: false,
         }
+    }
+
+    pub fn with_skip_invalid(mut self, skip_invalid: bool) -> Self {
+        self.skip_invalid = skip_invalid;
+        self
     }
 }
 
@@ -51,6 +59,7 @@ pub enum MutantStatus {
     Survived,
     Timeout,
     Error,
+    Invalid,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -129,7 +138,14 @@ async fn run_one(configuration: &RunnerConfig, mutant: Mutant) -> MutantResult {
         Err(error) => return error_result(mutant, error),
     };
 
-    let result = run_command(configuration, &mutant, &materialized_tree).await;
+    let result = if configuration.skip_invalid {
+        match typecheck(configuration, &mutant, &materialized_tree).await {
+            Ok(()) => run_command(configuration, &mutant, &materialized_tree).await,
+            Err(result) => result,
+        }
+    } else {
+        run_command(configuration, &mutant, &materialized_tree).await
+    };
     if let Err(error) = fs::remove_dir_all(&materialized_tree) {
         if result.status == MutantStatus::Error {
             return MutantResult {
@@ -142,6 +158,78 @@ async fn run_one(configuration: &RunnerConfig, mutant: Mutant) -> MutantResult {
         }
     }
     result
+}
+
+async fn typecheck(
+    configuration: &RunnerConfig,
+    mutant: &Mutant,
+    materialized_tree: &Path,
+) -> Result<(), MutantResult> {
+    let repository = fs::canonicalize(&configuration.repository).map_err(|error| {
+        error_result(
+            mutant.clone(),
+            format!("failed to resolve repository: {error}"),
+        )
+    })?;
+    let source_file = resolve_source_file(&repository, &configuration.source_file)
+        .map_err(|error| error_result(mutant.clone(), error))?;
+    let relative_source_file = source_file.strip_prefix(&repository).map_err(|error| {
+        error_result(
+            mutant.clone(),
+            format!("source file is outside repository: {error}"),
+        )
+    })?;
+
+    let mut command = if materialized_tree.join("tsconfig.json").is_file() {
+        let mut command = Command::new("npx");
+        command.args(["tsc", "--noEmit", "--pretty", "false"]);
+        command
+    } else {
+        let mut command = Command::new("node");
+        command
+            .arg("--experimental-strip-types")
+            .arg("--check")
+            .arg(relative_source_file);
+        command
+    };
+    command.current_dir(materialized_tree).stdout(Stdio::null());
+    configure_process_group(&mut command);
+
+    let mut child = command.spawn().map_err(|error| {
+        error_result(mutant.clone(), format!("failed to run typecheck: {error}"))
+    })?;
+    let process_group = child
+        .id()
+        .map(|identifier| identifier as i32)
+        .ok_or_else(|| {
+            error_result(
+                mutant.clone(),
+                "typecheck process has no process identifier",
+            )
+        })?;
+
+    match timeout(configuration.timeout, child.wait()).await {
+        Ok(Ok(status)) if status.success() => Ok(()),
+        Ok(Ok(status)) => Err(MutantResult {
+            mutant: mutant.clone(),
+            status: MutantStatus::Invalid,
+            detail: Some(format!("typecheck failed with {status}")),
+        }),
+        Ok(Err(error)) => Err(error_result(
+            mutant.clone(),
+            format!("failed to wait for typecheck: {error}"),
+        )),
+        Err(_) => {
+            let kill_detail = kill_process_group(process_group)
+                .err()
+                .map(|error| error.to_string());
+            let wait_detail = child.wait().await.err().map(|error| error.to_string());
+            let detail = timeout_detail(kill_detail, wait_detail)
+                .map(|detail| format!("typecheck timed out; {detail}"))
+                .unwrap_or_else(|| "typecheck timed out".to_owned());
+            Err(error_result(mutant.clone(), detail))
+        }
+    }
 }
 
 async fn run_command(
@@ -789,6 +877,34 @@ mod tests {
 
         assert_eq!(result.status, MutantStatus::Error);
         assert_eq!(killed_count(&[result]), 0);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn invalid_mutant_skips_the_test_command() {
+        let fixture = Fixture::new("invalid");
+        fs::write(fixture.root.join("source.ts"), "const value = true;\n").unwrap();
+        let test_marker = fixture.root.join("test-ran");
+        let mutation = Mutant {
+            line: 1,
+            column: 15,
+            operator: Operator::ReturnTrueToFalse,
+            span_start: 14,
+            span_end: 18,
+            replacement: ")".to_owned(),
+        };
+        let configuration = RunnerConfig::new(
+            &fixture.root,
+            "source.ts",
+            format!("touch {}", test_marker.display()),
+            Duration::from_secs(60),
+            1,
+        )
+        .with_skip_invalid(true);
+
+        let result = one_result(run_mutants(&configuration, &[mutation]).await);
+
+        assert_eq!(result.status, MutantStatus::Invalid);
+        assert!(!test_marker.exists());
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -37,7 +37,7 @@ for mutant in payload["mutants"]:
     if not isinstance(mutant.get("id"), str) or not mutant["id"]:
         raise SystemExit(f"expected every mutant to have a non-empty id, got {mutant}")
 counts = {}
-for status in ("killed", "survived", "timeout", "error"):
+for status in ("killed", "survived", "timeout", "error", "invalid"):
     count = payload.get(status)
     if type(count) is not int:
         raise SystemExit(f"expected integer {status} count, got {count!r}")
@@ -69,7 +69,7 @@ survivors = [
 ]
 if survivors != expected_survivors:
     raise SystemExit(f"expected survivors {expected_survivors}, got {survivors}")
-for status in ("timeout", "error"):
+for status in ("timeout", "error", "invalid"):
     if counts[status] != 0:
         raise SystemExit(f"expected zero {status} results, got {counts[status]}")
 '

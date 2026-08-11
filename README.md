@@ -14,7 +14,7 @@ your tests execute but do not check. Line coverage cannot tell those apart. This
 $ mutant run --repo ./my-app --file src/auth.ts \
     --operators logical-and-to-or,equality-strict-to-loose-neg \
     --test 'npx vitest run' --json
-{"schema_version":2,"total":12,"killed":8,"survived":4,"timeout":0,"error":0,"evaluated":12,"score":0.6666666666666666,"mutants":[{"id":"a1b2c3d4e5f60708","line":31,"operator":"logical-and-to-or","status":"survived"}, ...]}
+{"schema_version":2,"total":12,"killed":8,"survived":4,"timeout":0,"error":0,"invalid":0,"evaluated":12,"score":0.6666666666666666,"mutants":[{"id":"a1b2c3d4e5f60708","line":31,"operator":"logical-and-to-or","status":"survived"}, ...]}
 ```
 
 ## Try it in 30 seconds
@@ -38,7 +38,7 @@ cargo build --quiet
 The command above was run from a clean clone. Its stdout is exactly:
 
 ```
-{"schema_version":2,"total":16,"killed":13,"survived":3,"timeout":0,"error":0,"evaluated":16,"score":0.8125,"mutants":[{"id":"743dbc7b02b2e14b","line":9,"operator":"equality-strict-to-loose-neg","status":"killed"},{"id":"776154ac39c54f3b","line":9,"operator":"return-true-to-false","status":"killed"},{"id":"b9455bf0af1cb416","line":10,"operator":"equality-strict-to-loose-neg","status":"killed"},{"id":"e1b6ab9d5b2347d4","line":10,"operator":"return-true-to-false","status":"survived"},{"id":"448fa0b79c347a84","line":11,"operator":"return-false-to-true","status":"killed"},{"id":"6c3e58b7362b04f3","line":15,"operator":"equality-strict-to-loose-neg","status":"killed"},{"id":"83022e0a18aef21a","line":15,"operator":"return-false-to-true","status":"survived"},{"id":"ce3a7b4b5e021db4","line":16,"operator":"inequality-to-equality","status":"killed"},{"id":"437038af8fb15693","line":16,"operator":"logical-and-to-or","status":"killed"},{"id":"91a9765cd1275d3b","line":16,"operator":"equality-strict-to-loose-neg","status":"killed"},{"id":"80e2ba434670fb4e","line":20,"operator":"equality-strict-to-loose-neg","status":"killed"},{"id":"025c8e871465b640","line":20,"operator":"logical-or-to-and","status":"killed"},{"id":"88743788a84eac94","line":20,"operator":"equality-strict-to-loose-neg","status":"killed"},{"id":"6ba38fa5f8eaa275","line":24,"operator":"inequality-to-equality","status":"killed"},{"id":"a1356b4c2b97fe68","line":28,"operator":"cond-boundary-lt","status":"survived"},{"id":"bbb64bcb85bb4342","line":39,"operator":"logical-and-to-or","status":"killed"}]}
+{"schema_version":2,"total":16,"killed":13,"survived":3,"timeout":0,"error":0,"invalid":0,"evaluated":16,"score":0.8125,"mutants":[{"id":"743dbc7b02b2e14b","line":9,"operator":"equality-strict-to-loose-neg","status":"killed"},{"id":"776154ac39c54f3b","line":9,"operator":"return-true-to-false","status":"killed"},{"id":"b9455bf0af1cb416","line":10,"operator":"equality-strict-to-loose-neg","status":"killed"},{"id":"e1b6ab9d5b2347d4","line":10,"operator":"return-true-to-false","status":"survived"},{"id":"448fa0b79c347a84","line":11,"operator":"return-false-to-true","status":"killed"},{"id":"6c3e58b7362b04f3","line":15,"operator":"equality-strict-to-loose-neg","status":"killed"},{"id":"83022e0a18aef21a","line":15,"operator":"return-false-to-true","status":"survived"},{"id":"ce3a7b4b5e021db4","line":16,"operator":"inequality-to-equality","status":"killed"},{"id":"437038af8fb15693","line":16,"operator":"logical-and-to-or","status":"killed"},{"id":"91a9765cd1275d3b","line":16,"operator":"equality-strict-to-loose-neg","status":"killed"},{"id":"80e2ba434670fb4e","line":20,"operator":"equality-strict-to-loose-neg","status":"killed"},{"id":"025c8e871465b640","line":20,"operator":"logical-or-to-and","status":"killed"},{"id":"88743788a84eac94","line":20,"operator":"equality-strict-to-loose-neg","status":"killed"},{"id":"6ba38fa5f8eaa275","line":24,"operator":"inequality-to-equality","status":"killed"},{"id":"a1356b4c2b97fe68","line":28,"operator":"cond-boundary-lt","status":"survived"},{"id":"bbb64bcb85bb4342","line":39,"operator":"logical-and-to-or","status":"killed"}]}
 ```
 
 16 mutants, 13 killed, 3 survived:
@@ -135,6 +135,7 @@ mutant run --repo <DIR> --file <RELATIVE.ts|DIR|GLOB> --json [OPTIONS]
 | `--timeout-ms N` | per-mutant timeout, default 30000 |
 | `--concurrency N` | mutants in flight, default 4 |
 | `--skip-baseline` | do not verify the suite passes before mutating |
+| `--skip-invalid` | typecheck each mutation and skip the test command when it is invalid |
 | `--fail-on-survivors` | gate CI: exit 2 on survivors, exit 3 on unevaluated mutants |
 | `--version` | print the installed mutant version |
 
@@ -167,6 +168,10 @@ the top-level counts remain the overall roll-up. A selector that matches no sour
 
 The SARIF log contains one result for each surviving mutant.
 
+With `--skip-invalid`, each materialized mutation is typechecked before the test command runs. Repositories
+with a root `tsconfig.json` use `npx tsc --noEmit --pretty false`; other repositories use
+`node --experimental-strip-types --check <FILE>`. A failed typecheck produces `status: "invalid"`.
+
 ### Exit codes
 
 | code | meaning |
@@ -174,7 +179,7 @@ The SARIF log contains one result for each surviving mutant.
 | `0` | the run completed and no selected gate failed |
 | `1` | a usage, parse, or baseline error occurred |
 | `2` | `--fail-on-survivors` found surviving mutants; takes precedence over `3` |
-| `3` | `--fail-on-survivors` found only timed-out or errored mutants |
+| `3` | `--fail-on-survivors` found only timed-out, errored, or invalid mutants |
 
 Exit `3` protects you from a false pass. A whole run can fail: a bound port, a full disk, or no
 memory. No mutant then survives, because no mutant ran. A gate that looks only for survivors reports
@@ -205,8 +210,9 @@ Eight, each a single-token change:
 | `survived` | the suite passed, so no test detects it: a test gap |
 | `timeout` | the suite hung; its whole process group was killed |
 | `error` | the mutant could not be evaluated |
+| `invalid` | typechecking failed, so the test command did not run |
 
-mutant never counts `timeout` or `error` as `killed`. A hung suite is an unknown, not a success.
+mutant never counts `timeout`, `error`, or `invalid` as `killed`. A hung suite is an unknown, not a success.
 
 ## Trust boundary
 
@@ -287,7 +293,7 @@ guessing how to parse it. The payload provides these top-level fields:
 | field | meaning |
 |---|---|
 | `total` | all generated mutants, including unevaluated ones |
-| `killed`, `survived`, `timeout`, `error` | explicit integer counts for each status; their sum is `total` |
+| `killed`, `survived`, `timeout`, `error`, `invalid` | explicit integer counts for each status; their sum is `total` |
 | `evaluated` | `killed + survived`, the number of mutants with a test result |
 | `score` | `killed / evaluated`, or `null` when `evaluated` is zero |
 | `mutants` | individual findings, each with its current `line`, operator, status, and stable `id` |
@@ -310,7 +316,7 @@ evaluated = killed + survived
 score = killed / (killed + survived)
 ```
 
-`timeout` and `error` are excluded from the score denominator: a mutant that could not be evaluated
+`timeout`, `error`, and `invalid` are excluded from the score denominator: a mutant that could not be evaluated
 is missing data, not evidence that the suite did or did not detect it. When no mutants were
 evaluated, `score` is `null`, never `0.0`; zero would falsely claim that the suite caught none when
 nothing was measured. Always report `n = evaluated` next to a score.

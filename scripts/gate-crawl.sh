@@ -42,7 +42,7 @@ if any(not isinstance(path, str) or not path for path in paths):
     raise SystemExit(f"expected every file entry to name a file, got {paths!r}")
 if len(paths) != len(set(paths)):
     raise SystemExit(f"expected distinct file entries, got {paths!r}")
-fields = ("total", "killed", "survived", "timeout", "error", "evaluated")
+fields = ("total", "killed", "survived", "timeout", "error", "invalid", "evaluated")
 for field in fields:
     expected = sum(entry.get(field, 0) for entry in files)
     if payload.get(field) != expected:
