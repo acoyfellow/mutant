@@ -207,7 +207,7 @@ Eight, each a single-token change:
 
 | status | meaning |
 |---|---|
-| `killed` | the suite failed, so a test detects this change |
+| `killed` | the test command reported an assertion failure (exit 1) |
 | `survived` | the suite passed, so no test detects it: a test gap |
 | `timeout` | the suite hung; its whole process group was killed |
 | `error` | the mutant could not be evaluated |
@@ -216,6 +216,8 @@ Eight, each a single-token change:
 mutant never counts `timeout`, `error`, or `invalid` as `killed`. A hung suite is an unknown, not a success.
 
 ## Trust boundary
+
+The test command must return 0 for success, 1 only for a confirmed test failure, and an exit code above 1 for infrastructure or configuration errors. Other nonzero statuses and signal termination are inconclusive. If your framework uses 1 for both failed assertions and setup errors, wrap it to distinguish them: the runner cannot infer the cause from exit 1 alone.
 
 `--test` is trusted input. mutant is not a security sandbox. It runs your `--test` command with `sh -c`.
 That command can do anything your shell can do.

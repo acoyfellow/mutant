@@ -262,11 +262,15 @@ async fn run_command(
         Ok(Ok(exit_status)) if exit_status.code() == Some(127) => {
             error_result(mutant.clone(), "test command could not be executed")
         }
-        Ok(Ok(_)) => MutantResult {
+        Ok(Ok(status)) if status.code() == Some(1) => MutantResult {
             mutant: mutant.clone(),
             status: MutantStatus::Killed,
             detail: None,
         },
+        Ok(Ok(status)) => error_result(
+            mutant.clone(),
+            format!("test command did not report a test verdict: {status}"),
+        ),
         Ok(Err(error)) => error_result(mutant.clone(), error.to_string()),
         Err(_) => {
             let kill_detail = kill_process_group(process_group)
@@ -877,6 +881,23 @@ mod tests {
 
         assert_eq!(result.status, MutantStatus::Error);
         assert_eq!(killed_count(&[result]), 0);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn runner_failures_are_not_test_failures() {
+        for command in [
+            "exit 2",
+            "exit 124",
+            "exit 126",
+            "exit 137",
+            "kill -TERM $$",
+        ] {
+            let fixture = Fixture::new("failed-command");
+            let configuration = fixture.configuration(command, Duration::from_secs(5), 1);
+            let result = one_result(run_mutants(&configuration, &[mutant(0)]).await);
+            assert_eq!(result.status, MutantStatus::Error, "{command}");
+            assert_eq!(killed_count(&[result]), 0);
+        }
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
