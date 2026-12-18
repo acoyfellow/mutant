@@ -1,5 +1,6 @@
 use mutant_engine::{try_mutants, Operator};
 use mutant_runner::{MutantResult, MutantStatus, Runner, RunnerConfig};
+use std::collections::BTreeSet;
 use std::env;
 use std::fs;
 use std::io::{self, Write};
@@ -50,6 +51,7 @@ CONFIGURATION:
 
 OPTIONS:
   --sarif <PATH>        write SARIF 2.1.0 output to PATH
+  --lines LIST          comma-separated lines for one file; empty selects none
   --line-range S-E      only mutate lines S..E inclusive, 1-based
   --timeout-ms N        per-mutant timeout, default 30000
   --concurrency N       mutants in flight, default 4
@@ -187,6 +189,7 @@ struct RunOptions {
     test_command: String,
     timeout_ms: u64,
     concurrency: usize,
+    lines: Option<BTreeSet<u32>>,
     line_range: Option<LineRange>,
     sarif: Option<PathBuf>,
     skip_baseline: bool,
@@ -314,6 +317,7 @@ fn parse_run_arguments(arguments: Vec<String>) -> Result<RunOptions, String> {
     let mut test_command = None;
     let mut timeout_ms = None;
     let mut concurrency = None;
+    let mut lines = None;
     let mut line_range = None;
     let mut sarif = None;
     let mut json = false;
@@ -346,6 +350,24 @@ fn parse_run_arguments(arguments: Vec<String>) -> Result<RunOptions, String> {
                     &next_value(&mut arguments, "--concurrency")?,
                     "--concurrency",
                 )?)
+            }
+            "--lines" => {
+                if lines.is_some() {
+                    return Err("duplicate --lines".into());
+                }
+                let value = arguments.next().ok_or("--lines requires a value")?;
+                let mut selected = BTreeSet::new();
+                if !value.is_empty() {
+                    for item in value.split(',') {
+                        let n = item
+                            .parse::<u32>()
+                            .ok()
+                            .filter(|n| *n > 0 && item.bytes().all(|b| b.is_ascii_digit()))
+                            .ok_or("--lines requires positive line numbers")?;
+                        selected.insert(n);
+                    }
+                }
+                lines = Some(selected);
             }
             "--line-range" => {
                 line_range = Some(parse_line_range(&next_value(
@@ -380,7 +402,11 @@ fn parse_run_arguments(arguments: Vec<String>) -> Result<RunOptions, String> {
         concurrency: configured_concurrency,
     } = load_config(&repository, configuration_path.as_deref())?;
 
+    if lines.is_some() && (has_glob_pattern(&file) || !repository.join(&file).is_file()) {
+        return Err("--lines requires one source file".into());
+    }
     Ok(RunOptions {
+        lines,
         repository,
         file,
         operators: operators
@@ -665,11 +691,14 @@ fn prepare_file_run(options: &RunOptions, file: PathBuf) -> Result<FilePlan, Str
     let source_path = options.repository.join(&file);
     let source = fs::read_to_string(&source_path)
         .map_err(|error| format!("failed to read {}: {error}", source_path.display()))?;
-    let mutants = select_line_range(
+    let mut mutants = select_line_range(
         try_mutants(&source, &file.to_string_lossy(), &options.operators)
             .map_err(|failure| failure.to_string())?,
         options.line_range,
     );
+    if let Some(lines) = &options.lines {
+        mutants.retain(|m| lines.contains(&m.line));
+    }
     Ok(FilePlan {
         file,
         source,
@@ -984,6 +1013,7 @@ fn write_json_file_entry<W: Write>(file_run: &FileRun, output: &mut W) -> io::Re
         write_json_string(output, result.mutant.operator.id())?;
         write!(output, ",\"status\":")?;
         write_json_string(output, status_id(result.status))?;
+        write_edit(output, &file_run.source, &result.mutant)?;
         if let Some(detail) = &result.detail {
             write!(output, ",\"detail\":")?;
             write_json_string(output, detail)?;
@@ -1032,6 +1062,7 @@ fn write_json_to<W: Write>(
         write_json_string(output, result.mutant.operator.id())?;
         write!(output, ",\"status\":")?;
         write_json_string(output, status_id(result.status))?;
+        write_edit(output, source, &result.mutant)?;
         if let Some(detail) = &result.detail {
             write!(output, ",\"detail\":")?;
             write_json_string(output, detail)?;
@@ -1382,6 +1413,20 @@ fn stable_hash(fields: &[&[u8]]) -> u64 {
         }
     }
     hash
+}
+
+fn write_edit<W: Write>(output: &mut W, source: &str, m: &mutant_engine::Mutant) -> io::Result<()> {
+    let original = source
+        .get(m.span_start as usize..m.span_end as usize)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid mutation span"))?;
+    write!(
+        output,
+        ",\"column\":{},\"span_start\":{},\"span_end\":{},\"original\":",
+        m.column, m.span_start, m.span_end
+    )?;
+    write_json_string(output, original)?;
+    write!(output, ",\"replacement\":")?;
+    write_json_string(output, &m.replacement)
 }
 
 fn write_json_string<W: Write>(output: &mut W, value: &str) -> io::Result<()> {
@@ -2168,6 +2213,7 @@ mod tests {
             test_command: "perl -e 'alarm 5; exec @ARGV' sleep 30".to_owned(),
             timeout_ms: 1_500,
             concurrency: 1,
+            lines: None,
             line_range: None,
             sarif: None,
             skip_baseline: false,

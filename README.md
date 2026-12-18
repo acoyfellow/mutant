@@ -131,6 +131,7 @@ mutant run --repo <DIR> --file <RELATIVE.ts|DIR|GLOB> --json [OPTIONS]
 | `--test <CMD>` | test command, required unless the config supplies it |
 | `--json` | emit JSON on stdout |
 | `--sarif <PATH>` | write a SARIF 2.1.0 log to a path |
+| `--lines LIST` | single file; comma-separated 1-based changed lines, intersected with any range. `--lines ""` selects zero mutants; omit only for unrestricted line selection. |
 | `--line-range S-E` | only mutate lines S..E inclusive, 1-based |
 | `--timeout-ms N` | per-mutant timeout, default 30000 |
 | `--concurrency N` | mutants in flight, default 4 |
@@ -286,6 +287,8 @@ Most survivors are case 2. A generated killing test is only worth having if it *
 mutant and passes against clean source**; a test that passes both ways proves nothing.
 
 ### JSON schema and score
+
+Each mutant includes `column`, `span_start` and `span_end` (zero-based, end-exclusive UTF-8 byte span), `original` and `replacement`. Verify the original bytes before applying the edit.
 
 Every payload starts with `"schema_version": 2`. Consumers can reject an unknown format instead of
 guessing how to parse it. The payload provides these top-level fields:
